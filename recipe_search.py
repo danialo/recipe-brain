@@ -178,6 +178,7 @@ class RecipeSearchInterface:
         print("  /help    - Show this help")
         print("  /quit    - Exit")
         print("  /stats   - Show collection stats")
+        print("  /filters - Show available filter values")
         print("=" * 50)
         
         while True:
@@ -196,10 +197,14 @@ class RecipeSearchInterface:
                     elif query == '/help' or query == '/h':
                         print("\n📖 Help:")
                         print("Enter natural language queries to search for recipes")
-                        print("You can also use filters: cuisine_type:italian, dietary_tags:vegetarian")
+                        print("You can also use filters: cuisine_type:italian, recipe_category:dessert")
                         continue
                     elif query == '/stats':
                         self.show_stats()
+                        continue
+                    
+                    elif query == '/filters':
+                        self.show_available_filters()
                         continue
                     else:
                         print(f"❌ Unknown command: {query}")
@@ -263,13 +268,142 @@ class RecipeSearchInterface:
     def show_stats(self):
         """Show collection statistics"""
         try:
-            info = self.aggregator.qdrant_client.get_collection(self.aggregator.collection_name)
+            # Check both collections - enhanced and base
+            collections = self.aggregator.qdrant_client.get_collections()
+            collection_names = [col.name for col in collections.collections]
+            
+            # Try enhanced collection first (where recipes are actually stored)
+            if "recipe_brain_enhanced" in collection_names:
+                collection_name = "recipe_brain_enhanced"
+            else:
+                collection_name = self.aggregator.collection_name
+            
+            # Use the same robust method as enhanced aggregator
+            from qdrant_client.http.models import Filter, FieldCondition, MatchValue
+            
+            # Count all points by scrolling through collection
+            total_count = 0
+            offset = None
+            while True:
+                result = self.aggregator.qdrant_client.scroll(
+                    collection_name=collection_name,
+                    limit=100,
+                    offset=offset,
+                    with_payload=False,
+                    with_vectors=False
+                )
+                points, next_offset = result
+                total_count += len(points)
+                if next_offset is None:
+                    break
+                offset = next_offset
+            
             print(f"\n📊 Recipe Collection Stats:")
-            print(f"   Total Recipes: {info.points_count}")
-            print(f"   Collection: {self.aggregator.collection_name}")
-            print(f"   Vector Size: {info.config.params.vectors.size}")
+            print(f"   Total Recipes: {total_count}")
+            print(f"   Collection: {collection_name}")
+            print(f"   Vector Size: 1536 (OpenAI text-embedding-3-small)")
+            
         except Exception as e:
             print(f"❌ Could not retrieve stats: {e}")
+    
+    def show_available_filters(self):
+        """Show available filter values by analyzing recipe data"""
+        try:
+            # Get collection name (same logic as stats)
+            collections = self.aggregator.qdrant_client.get_collections()
+            collection_names = [col.name for col in collections.collections]
+            
+            if "recipe_brain_enhanced" in collection_names:
+                collection_name = "recipe_brain_enhanced"
+            else:
+                collection_name = self.aggregator.collection_name
+            
+            print(f"\n🎯 Available Filters:")
+            print("=" * 40)
+            
+            # Sample recipes to analyze available filter values
+            result = self.aggregator.qdrant_client.scroll(
+                collection_name=collection_name,
+                limit=50,  # Sample more recipes for better coverage
+                with_payload=True
+            )
+            
+            if not result[0]:
+                print("❌ No recipes found in collection")
+                return
+            
+            # Analyze filter fields (only include fields that might have data)
+            filter_analysis = {
+                'cuisine_type': set(),
+                'source_name': set(),
+                'recipe_category': set(),  # AI-generated categories
+            }
+            
+            # Special handling for timing ranges
+            timing_ranges = {
+                'prep_time': {'quick': [], 'medium': [], 'long': []},
+                'total_time': {'quick': [], 'medium': [], 'long': []}
+            }
+            
+            for recipe in result[0]:
+                payload = recipe.payload
+                
+                # Collect unique values for each filterable field
+                for field in filter_analysis:
+                    value = payload.get(field)
+                    if value and value.strip():
+                        filter_analysis[field].add(value.strip())
+                
+                # Analyze timing data
+                for time_field in timing_ranges:
+                    time_value = payload.get(time_field)
+                    if time_value and isinstance(time_value, (int, float)):
+                        if time_value <= 15:
+                            timing_ranges[time_field]['quick'].append(payload.get('title', 'Unknown'))
+                        elif time_value <= 45:
+                            timing_ranges[time_field]['medium'].append(payload.get('title', 'Unknown'))
+                        else:
+                            timing_ranges[time_field]['long'].append(payload.get('title', 'Unknown'))
+            
+            # Display available filters
+            for field, values in filter_analysis.items():
+                if values:
+                    print(f"\n📝 {field}:")
+                    for value in sorted(values):
+                        print(f"   • {value}")
+                    print(f"   Usage: {field}:{list(values)[0]}")
+                else:
+                    print(f"\n📝 {field}: (no values found)")
+            
+            # Display timing filters
+            for time_field, ranges in timing_ranges.items():
+                if any(ranges.values()):
+                    print(f"\n⏱️  {time_field} (minutes):")
+                    for range_name, recipes in ranges.items():
+                        count = len(recipes)
+                        if count > 0:
+                            if range_name == 'quick':
+                                print(f"   • quick (≤15 min): {count} recipes")
+                            elif range_name == 'medium':
+                                print(f"   • medium (16-45 min): {count} recipes") 
+                            else:
+                                print(f"   • long (>45 min): {count} recipes")
+                    
+                    # Show usage for numeric filtering
+                    print(f"   Usage: {time_field}:<=15 or {time_field}:>30")
+            
+            print(f"\n💡 Usage Examples:")
+            print(f"   • pasta dishes cuisine_type:italian")
+            print(f"   • dessert recipes recipe_category:dessert")
+            print(f"   • quick condiments recipe_category:condiment prep_time:<=15")
+            print(f"   • spendwithpennies recipes source_name:spendwithpennies.com")
+            
+            print(f"\n⚠️  Note: meal_type, dietary_tags, and difficulty are not currently")
+            print(f"   populated by the recipe scraper. Available filters are cuisine_type,")
+            print(f"   source_name, recipe_category, prep_time, and total_time.")
+            
+        except Exception as e:
+            print(f"❌ Could not retrieve filters: {e}")
 
 def main():
     # Load environment variables
@@ -286,6 +420,15 @@ def main():
         # Initialize aggregator
         print("🔄 Initializing Recipe Brain...")
         aggregator = RecipeAggregator(openai_key)
+        
+        # Check if enhanced collection exists and use it
+        collections = aggregator.qdrant_client.get_collections()
+        collection_names = [col.name for col in collections.collections]
+        if "recipe_brain_enhanced" in collection_names:
+            aggregator.collection_name = "recipe_brain_enhanced"
+            print("✅ Using enhanced recipe collection")
+        else:
+            print("✅ Using base recipe collection")
         
         # Create search interface
         search_interface = RecipeSearchInterface(aggregator)

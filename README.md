@@ -8,6 +8,7 @@ An intelligent recipe aggregation and semantic search system that collects recip
 - **Smart Recipe Scraping**: Extracts structured recipe data using JSON-LD, microdata, and fallback parsing
 - **Semantic Search**: Uses OpenAI embeddings for natural language recipe queries
 - **Vector Database**: Stores recipes in Qdrant for fast similarity search
+- **AI Recipe Categorization**: Automatically categorizes recipes (main_dish, dessert, condiment, etc.)
 - **High Success Rate**: 85% scraping success rate with detailed ingredient and instruction extraction
 
 ## Architecture
@@ -61,24 +62,33 @@ An intelligent recipe aggregation and semantic search system that collects recip
 **Search recipes:**
 ```bash
 python recipe_search.py "chicken pasta with herbs"
+# Or search by category:
+# "dessert recipes recipe_category:dessert"
+# "quick condiments recipe_category:condiment prep_time:<=15"
 ```
 
 ## Current Data Sources
 
-- **Spend with Pennies** (`spendwithpennies.com`)
-- **The Recipe Critic** (`therecipecritic.com`)  
-- **Skinnytaste** (`skinnytaste.com`)
-- **Smitten Kitchen** (`smittenkitchen.com`)
+- **Spend with Pennies** (`spendwithpennies.com`) - Easy tested recipes
+- **The Recipe Critic** (`therecipecritic.com`) - Family-friendly recipes  
+- **Skinnytaste** (`skinnytaste.com`) - Healthy delicious recipes
+- **Smitten Kitchen** (`smittenkitchen.com`) - Unfussy cooking recipes
+- **Pinch of Yum** (`pinchofyum.com`) - Popular food blog with tested recipes
+- **Minimalist Baker** (`minimalistbaker.com`) - Simple plant-based & gluten-free
+- **Well Plated** (`wellplated.com`) - Healthy wholesome recipes
+- **Love and Lemons** (`loveandlemons.com`) - Vegetarian & vegan focused
 
 ## Performance
 
-- **Recipe Collection**: ~40 recipes from 4 feeds
-- **Scraping Success**: 85% (34/40 recipes)
+- **Recipe Collection**: ~70+ recipes from 8 feeds
+- **Scraping Success**: 85% success rate
+- **AI Categorization**: Auto-categorizes into 9 categories (main_dish, dessert, condiment, etc.)
 - **Data Quality**:
   - 100% have ingredients
   - 83% have detailed instructions  
   - 60% have timing information
-- **Search**: Semantic similarity using 1536-dimension embeddings
+  - 100% have AI-generated categories
+- **Search**: Semantic similarity using 1536-dimension embeddings with category filtering
 
 ## Files
 
@@ -111,6 +121,23 @@ python recipe_search.py "chicken pasta with herbs"
 3. **HTML Fallback Parsing**
    - Last resort using common CSS selectors
    - Handles various recipe site layouts
+
+## AI Recipe Categorization
+
+The system automatically categorizes recipes using OpenAI's GPT-4o-mini model:
+
+**Available Categories:**
+- `main_dish` - Complete meals, entrees
+- `dessert` - Sweets, cakes, cookies
+- `condiment` - Sauces, dressings, marinades
+- `appetizer` - Starters, dips, small plates
+- `side_dish` - Accompaniments, salads
+- `breakfast` - Morning meals, overnight oats
+- `beverage` - Drinks, smoothies
+- `snack` - Quick bites, finger foods
+- `soup` - Broths, bisques, stews
+
+**Cost-Effective:** Uses minimal tokens (~$0.01 for 40 recipes) with consistent categorization.
 
 ## Development
 

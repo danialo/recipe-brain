@@ -20,12 +20,16 @@ class EnhancedRecipeAggregator(RecipeAggregator):
         
         # Enhanced RSS feeds optimized for scraping (verified working 2024-2025)
         self.rss_feeds = [
-            # Popular, reliable recipe blogs with working RSS feeds
+            # Original working feeds
             "https://spendwithpennies.com/feed",
             "https://therecipecritic.com/feed", 
             "https://skinnytaste.com/feed",
             "https://smittenkitchen.com/feed",
-            # More feeds can be added after testing
+            # Additional verified working feeds (Dec 2024)
+            "https://pinchofyum.com/feed",          # 6 entries - popular food blog
+            "https://minimalistbaker.com/feed",     # 4 entries - simple plant-based recipes  
+            "https://wellplated.com/feed",          # 8 entries - healthy wholesome recipes
+            "https://loveandlemons.com/feed",       # 10 entries - vegetarian & vegan focused
         ]
         
         self.scraping_enabled = scraping_enabled
@@ -112,6 +116,10 @@ class EnhancedRecipeAggregator(RecipeAggregator):
                             self.logger.warning(f"Scraping failed, using RSS data for: {basic_recipe.title}")
                     else:
                         enhanced_recipe = basic_recipe
+                    
+                    # Auto-categorize new recipes using AI
+                    if not enhanced_recipe.recipe_category:
+                        enhanced_recipe.recipe_category = self.categorize_recipe(enhanced_recipe)
                     
                     # Store enhanced recipe
                     if self.store_recipe(enhanced_recipe):

@@ -29,6 +29,7 @@ class Recipe:
     description: str
     cuisine_type: str = ""
     meal_type: str = ""
+    recipe_category: str = ""  # AI-generated category: main_dish, dessert, etc.
     prep_time: Optional[int] = None
     cook_time: Optional[int] = None
     total_time: Optional[int] = None
@@ -120,6 +121,52 @@ class RecipeAggregator:
         except Exception as e:
             self.logger.error(f"Failed to generate embedding: {e}")
             return []
+    
+    def categorize_recipe(self, recipe: Recipe) -> str:
+        """Categorize recipe using AI based on title and ingredients"""
+        try:
+            # Create context for categorization
+            context = f"Title: {recipe.title}\n"
+            if recipe.ingredients:
+                # Use first 5 ingredients to avoid token limits
+                ingredients_sample = recipe.ingredients[:5]
+                context += f"Ingredients: {', '.join(ingredients_sample)}"
+            
+            # Use the most cost-effective model
+            response = self.openai_client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {
+                        "role": "system", 
+                        "content": "Categorize this recipe into exactly one category. Respond with only the category name: main_dish, side_dish, appetizer, dessert, beverage, condiment, snack, breakfast, or soup"
+                    },
+                    {
+                        "role": "user",
+                        "content": context
+                    }
+                ],
+                max_tokens=10,
+                temperature=0  # Consistent results
+            )
+            
+            category = response.choices[0].message.content.strip().lower()
+            
+            # Validate category
+            valid_categories = {
+                'main_dish', 'side_dish', 'appetizer', 'dessert', 'beverage', 
+                'condiment', 'snack', 'breakfast', 'soup'
+            }
+            
+            if category in valid_categories:
+                self.logger.info(f"Categorized '{recipe.title}' as '{category}'")
+                return category
+            else:
+                self.logger.warning(f"Invalid category '{category}' for '{recipe.title}', defaulting to 'other'")
+                return 'other'
+                
+        except Exception as e:
+            self.logger.error(f"Failed to categorize recipe '{recipe.title}': {e}")
+            return 'other'
     
     def create_search_text(self, recipe: Recipe) -> str:
         """Create searchable text from recipe data"""
