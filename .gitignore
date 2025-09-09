@@ -17,7 +17,6 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
 lib64/
 parts/
 sdist/
@@ -28,6 +27,10 @@ share/python-wheels/
 .installed.cfg
 *.egg
 MANIFEST
+
+# Python lib directory (but allow frontend/src/lib)
+/lib/
+**/python*/lib/
 
 # Virtual Environment
 venv/
@@ -75,6 +78,10 @@ analyze_*.py
 *.db-wal
 recipe_data.json
 recipes_*.json
+
+# Database files (but allow schema files)
+!backend/schema.sql
+!backend/*schema*.sql
 
 # Firebase service account keys
 *firebase-service-account*.json
